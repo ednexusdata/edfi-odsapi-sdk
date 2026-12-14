@@ -1,8 +1,8 @@
 using System.Net;
 using System.Runtime.Serialization;
 using System.Security.Authentication;
-using EdFi.OdsApi.Sdk.Client;
-using Config = EdFi.OdsApi.Sdk.Client.Configuration;
+using EdFi.OdsApi.Sdk.v73.Client;
+using Config = EdFi.OdsApi.Sdk.v73.Client.Configuration;
 
 namespace EdNexusData.Broker.Connector.EdFiAlliance.EdFi;
 
@@ -40,13 +40,16 @@ public class TokenRetriever
             return null;
         }
             
+        // On a connection failure the client returns StatusCode 0 with no Data; the cause is in ErrorText.
         if (bearerTokenResponse.StatusCode != HttpStatusCode.OK)
         {
-            throw new AuthenticationException("Unable to retrieve an access token. Error message: " +
-                                                bearerTokenResponse.Data.Error);
+            var reason = bearerTokenResponse.Data?.Error ?? bearerTokenResponse.ErrorText ?? "no response body";
+            throw new AuthenticationException(
+                $"Unable to retrieve an access token from {oauthUrl} (HTTP {(int)bearerTokenResponse.StatusCode}). Error message: {reason}");
         }
 
-        if (bearerTokenResponse.Data.Error != null || bearerTokenResponse.Data.TokenType != "bearer")
+        if (bearerTokenResponse.Data is null || bearerTokenResponse.Data.Error != null
+            || !string.Equals(bearerTokenResponse.Data.TokenType, "bearer", StringComparison.OrdinalIgnoreCase))
         {
             throw new AuthenticationException(
                 "Unable to retrieve an access token. Please verify that your application secret is correct.");
